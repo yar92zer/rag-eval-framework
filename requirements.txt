@@ -1,0 +1,7 @@
+pytest==9.2.0
+deepeval==4.3.7
+chromadb==1.5.9
+openai==3.74.1
+python-dotenv==1.2.4
+allure-pytest==2.16.2
+ruff==0.17.8

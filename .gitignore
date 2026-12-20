@@ -1,0 +1,17 @@
+# Окружение и секреты
+.venv/
+.env
+
+# База Chroma
+.chroma/
+
+# Python
+__pycache__/
+*.pyc
+
+# Отчёты и кэши инструментов
+allure-results/
+allure-report/
+.pytest_cache/
+.ruff_cache/
+.deepeval/

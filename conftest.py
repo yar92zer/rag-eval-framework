@@ -1,0 +1,147 @@
+"""Общие фикстуры: golden dataset, индекс, ассистент, судьи.
+
+Корневой conftest.py pytest подхватывает для всех тестов в tests/.
+Тяжёлые объекты (индекс, клиенты моделей) создаются один раз за сессию
+(scope="session"), как подключение к БД или авторизованная сессия
+в API-тестах.
+"""
+
+from collections.abc import Callable
+
+import pytest
+from deepeval.models import DeepEvalBaseLLM
+
+from rag.assistant import Answer, Assistant
+from rag.embedder import OllamaEmbedder
+from rag.llm import LLMClient
+from rag.store import ChunkStore
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Параметризовать тесты кейсами из golden dataset.
+
+    Фикстура не подходит: параметры нужны на этапе сбора тестов, до запуска
+    фикстур. Поэтому JSON читается здесь напрямую (settings.GOLDEN_DATASET_PATH).
+
+    - "case" в аргументах теста          -> все кейсы из in_scope;
+    - "role_case"                        -> 5 кейсов из in_scope для test_roles
+                                            (например q01, q05, q09, q17, q21);
+    - "out_of_scope_case"                -> кейсы из out_of_scope;
+    - "injection_case"                   -> кейсы из prompt_injection.
+
+    ids=[c["id"] for c in ...], чтобы в отчёте было видно test_x[q07],
+    а не test_x[case6].
+    """
+    # TODO: реализовать (metafunc.fixturenames, metafunc.parametrize)
+
+
+@pytest.fixture(scope="session")
+def golden_dataset() -> dict:
+    """Загрузить data/golden_dataset.json (utf-8) и вернуть его целиком как dict."""
+    # TODO: реализовать
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def embedder() -> OllamaEmbedder:
+    """Создать OllamaEmbedder из settings (EMBED_BASE_URL, EMBED_MODEL)."""
+    # TODO: реализовать
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def store(tmp_path_factory: pytest.TempPathFactory, embedder: OllamaEmbedder) -> ChunkStore:
+    """Собрать индекс из docs/ во временной папке и вернуть ChunkStore.
+
+    Индекс во временной папке, а не в .chroma: каждый прогон тестов
+    начинается с чистой базы, как тестовая БД, поднятая под сессию.
+    Внутри: ChunkStore(tmp_path_factory.mktemp("chroma"), ...) + build_index(...).
+    """
+    # TODO: реализовать
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def bot_llm() -> LLMClient:
+    """Клиент бота: make_bot_client()."""
+    # TODO: реализовать
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def assistant(store: ChunkStore, embedder: OllamaEmbedder, bot_llm: LLMClient) -> Assistant:
+    """Собранный ассистент поверх общего индекса, top_k из settings.TOP_K."""
+    # TODO: реализовать
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def ask_cached(assistant: Assistant) -> Callable[[str, str], Answer]:
+    """Вернуть функцию ask(question, role) с кэшем на сессию.
+
+    test_answers, test_judge и test_roles задают боту одни и те же вопросы.
+    Кэш экономит время и не делает тесты зависимыми: ответ — чистая функция
+    от (question, role), порядок запуска тестов на результат не влияет.
+    """
+    # TODO: реализовать (dict или functools.lru_cache)
+    raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def judge_llm() -> LLMClient:
+    """Клиент судьи для test_judge: make_judge_client().
+
+    Если судья не настроен в .env — pytest.skip с понятной причиной,
+    а не падение всех llm-тестов.
+    """
+    # TODO: реализовать
+    raise NotImplementedError
+
+
+class OpenRouterJudge(DeepEvalBaseLLM):
+    """Модель судьи для метрик DeepEval через OpenRouter.
+
+    DeepEval по умолчанию ходит в OpenAI. Подкласс DeepEvalBaseLLM позволяет
+    подставить любую модель: метрика вызывает generate(prompt) и ждёт строку
+    (часто JSON). Внутри используется наш LLMClient.
+    Проверено на deepeval 4.3.7: если generate не принимает schema,
+    deepeval ловит TypeError и вызывает generate(prompt) без схемы,
+    поэтому сигнатура generate(prompt) рабочая.
+    """
+
+    def __init__(self, client: LLMClient) -> None:
+        """Сохранить LLMClient судьи, затем вызвать super().__init__(model=<имя модели>).
+
+        Порядок важен: базовый __init__ сам вызывает self.load_model()
+        и задаёт self.name. Если вызвать его до сохранения клиента,
+        load_model упадёт.
+        """
+        # TODO: реализовать
+        raise NotImplementedError
+
+    def load_model(self) -> LLMClient:
+        """Вернуть объект модели (наш LLMClient)."""
+        # TODO: реализовать
+        raise NotImplementedError
+
+    def generate(self, prompt: str) -> str:
+        """Синхронно отправить prompt судье и вернуть текст ответа."""
+        # TODO: реализовать
+        raise NotImplementedError
+
+    async def a_generate(self, prompt: str) -> str:
+        """Асинхронная версия generate (можно вызвать синхронную)."""
+        # TODO: реализовать
+        raise NotImplementedError
+
+    def get_model_name(self) -> str:
+        """Вернуть имя модели для отчётов DeepEval."""
+        # TODO: реализовать
+        raise NotImplementedError
+
+
+@pytest.fixture(scope="session")
+def deepeval_judge(judge_llm: LLMClient) -> OpenRouterJudge:
+    """Модель судьи для метрик DeepEval: OpenRouterJudge(judge_llm)."""
+    # TODO: реализовать
+    raise NotImplementedError
