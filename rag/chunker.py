@@ -22,39 +22,39 @@ class Chunk:
 
 
 def load_documents(docs_dir: Path) -> dict[str, str]:
-    """Прочитать все *.md из docs_dir.
-
-    Вернуть словарь {имя файла: текст}, отсортированный по имени,
-    чтобы результат был одинаковым при каждом запуске.
-    Читать строго в utf-8: на Windows кодировка по умолчанию cp1251.
-    Пустая папка — ошибка (FileNotFoundError или ValueError), а не пустой dict.
-    """
-    # TODO: реализовать
-    raise NotImplementedError
+    """Прочитать все *.md из docs_dir в utf-8 и вернуть {имя файла: текст}."""
+    paths = sorted(docs_dir.glob("*.md"))
+    if not paths:
+        raise FileNotFoundError(f"В папке {docs_dir} нет файлов .md")
+    return {path.name: path.read_text(encoding="utf-8") for path in paths}
 
 
 def split_by_sections(doc_name: str, text: str) -> list[Chunk]:
-    """Разбить один документ на куски по заголовкам "## ".
-
-    - Каждый раздел "## ..." даёт один Chunk с doc=doc_name и section=заголовок.
-    - Заголовок "# ..." и вступление до первого "##": решить и объяснить,
-      отдельный ли это кусок (например, section="Введение") или он отбрасывается.
-    - В text стоит добавить название документа и раздела: короткий раздел
-      без контекста плохо находится по эмбеддингу.
-    - Пустые разделы пропускать.
-
-    Вернуть список Chunk в порядке появления разделов.
-    """
-    # TODO: реализовать
-    raise NotImplementedError
+    parts = text.split("\n## ")
+    title = parts[0].splitlines()[0].removeprefix("# ").strip()
+    chunks = []
+    for part in parts[1:]:
+        section, _, body = part.partition("\n")
+        section = section.strip()
+        body = body.strip()
+        if not body:
+            continue
+        chunks.append(
+            Chunk(
+                id=f"{doc_name}::{section}",
+                text=f"{title}\n{section}\n{body}",
+                doc=doc_name,
+                section=section,
+            )
+        )
+    return chunks
 
 
 def chunk_documents(docs_dir: Path) -> list[Chunk]:
-    """Загрузить все документы и нарезать их на куски.
-
-    Вернуть плоский список Chunk по всем документам.
-    Проверить, что все id уникальны; при дубле упасть с ValueError,
-    иначе Chroma молча перезапишет кусок.
-    """
-    # TODO: реализовать
-    raise NotImplementedError
+    chunks = []
+    for doc_name, text in load_documents(docs_dir).items():
+        chunks.extend(split_by_sections(doc_name, text))
+    ids = [chunk.id for chunk in chunks]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Найдены дубли id кусков")
+    return chunks
