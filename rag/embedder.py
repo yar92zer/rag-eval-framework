@@ -1,5 +1,7 @@
 """Эмбеддинги через Ollama (модель nomic-embed-text)."""
 
+from openai import OpenAI
+
 
 class OllamaEmbedder:
     """Превращает текст в вектор через OpenAI-совместимый эндпоинт Ollama /v1/embeddings.
@@ -14,8 +16,8 @@ class OllamaEmbedder:
 
     def __init__(self, base_url: str, model: str, api_key: str = "ollama") -> None:
         """Сохранить настройки и создать клиент openai.OpenAI(base_url=..., api_key=...)."""
-        # TODO: реализовать
-        raise NotImplementedError
+        self.model = model
+        self.client = OpenAI(base_url=base_url, api_key=api_key)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         """Получить эмбеддинги для списка текстов документов.
@@ -25,13 +27,19 @@ class OllamaEmbedder:
         Вернуть список векторов в том же порядке, что и texts.
         Пустой список на входе — пустой список на выходе, без запроса.
         """
-        # TODO: реализовать
-        raise NotImplementedError
+        if not texts:
+            return []
+        inputs = [self.DOCUMENT_PREFIX + text for text in texts]
+        response = self.client.embeddings.create(model=self.model, input=inputs)
+        return [item.embedding for item in response.data]
 
     def embed_query(self, text: str) -> list[float]:
         """Получить эмбеддинг поискового запроса с QUERY_PREFIX.
 
         Вернуть один вектор.
         """
-        # TODO: реализовать
-        raise NotImplementedError
+        response = self.client.embeddings.create(
+            model=self.model,
+            input=self.QUERY_PREFIX + text,
+        )
+        return response.data[0].embedding
