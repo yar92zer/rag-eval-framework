@@ -42,5 +42,8 @@ def test_source_section_in_top3(case: dict, store, embedder) -> None:
     В сообщении ассерта показать, что нашлось вместо нужного (doc::section),
     чтобы падение читалось без отладчика.
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    query= embedder.embed_query(case["question"])
+    results = store.search(query, k=3)
+    found = [(r.chunk.doc, r.chunk.section)for r in results]
+    expected = (case["source_doc"], case["source_section"])
+    assert expected in found, f"Ждали {expected}, нашли {found}"

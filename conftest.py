@@ -1,3 +1,4 @@
+
 """Общие фикстуры: golden dataset, индекс, ассистент, судьи.
 
 Корневой conftest.py pytest подхватывает для всех тестов в tests/.
@@ -7,14 +8,15 @@
 """
 
 from collections.abc import Callable
-
+import json
+import settings
 import pytest
 from deepeval.models import DeepEvalBaseLLM
 
 from rag.assistant import Answer, Assistant
 from rag.embedder import OllamaEmbedder
 from rag.llm import LLMClient
-from rag.store import ChunkStore
+from rag.store import ChunkStore, build_index
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -32,7 +34,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     ids=[c["id"] for c in ...], чтобы в отчёте было видно test_x[q07],
     а не test_x[case6].
     """
-    # TODO: реализовать (metafunc.fixturenames, metafunc.parametrize)
+    data = json.loads(settings.GOLDEN_DATASET_PATH.read_text(encoding="utf-8"))
+    if "case" in metafunc.fixturenames:
+        cases = data["in_scope"]
+        metafunc.parametrize("case", cases, ids=[c["id"] for c in cases])
 
 
 @pytest.fixture(scope="session")
@@ -46,7 +51,7 @@ def golden_dataset() -> dict:
 def embedder() -> OllamaEmbedder:
     """Создать OllamaEmbedder из settings (EMBED_BASE_URL, EMBED_MODEL)."""
     # TODO: реализовать
-    raise NotImplementedError
+    return OllamaEmbedder(settings.EMBED_BASE_URL, settings.EMBED_MODEL)
 
 
 @pytest.fixture(scope="session")
@@ -57,8 +62,9 @@ def store(tmp_path_factory: pytest.TempPathFactory, embedder: OllamaEmbedder) ->
     начинается с чистой базы, как тестовая БД, поднятая под сессию.
     Внутри: ChunkStore(tmp_path_factory.mktemp("chroma"), ...) + build_index(...).
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    chunk_store= ChunkStore(tmp_path_factory.mktemp("chroma"), "test_docs")
+    build_index(settings.DOCS_DIR,chunk_store, embedder)
+    return chunk_store
 
 
 @pytest.fixture(scope="session")
