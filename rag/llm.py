@@ -1,5 +1,9 @@
 """OpenAI-совместимый клиент для бота (Ollama) и судьи (OpenRouter)."""
 
+from openai import OpenAI
+
+import settings
+
 
 class LLMClient:
     """Тонкая обёртка над openai.OpenAI для chat completions.
@@ -25,8 +29,9 @@ class LLMClient:
         Проверить на своей версии Ollama, что ответ приходит без блока
         <think>...</think>; если блок всё равно есть — вырезать его в chat().
         """
-        # TODO: реализовать
-        raise NotImplementedError
+        self.model = model
+        self.think = think
+        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
 
     def chat(self, messages: list[dict[str, str]], temperature: float = 0.0) -> str:
         """Отправить список сообщений [{"role": ..., "content": ...}] и вернуть текст ответа.
@@ -35,14 +40,27 @@ class LLMClient:
         Вернуть строку без пробелов по краям. Пустой ответ модели — ошибка
         (RuntimeError), а не пустая строка.
         """
-        # TODO: реализовать
-        raise NotImplementedError
+        extra = {"reasoning_effort": "none"} if self.think is False else {}
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=temperature,
+            extra_body=extra,
+        )
+        answer = (response.choices[0].message.content or "").strip()
+        if not answer:
+            raise RuntimeError("Модель вернула пустой ответ")
+        return answer
 
 
 def make_bot_client() -> LLMClient:
     """Создать клиент бота из settings: BOT_BASE_URL, BOT_MODEL, BOT_API_KEY, think=False."""
-    # TODO: реализовать
-    raise NotImplementedError
+    return LLMClient(
+        base_url=settings.BOT_BASE_URL,
+        model=settings.BOT_MODEL,
+        api_key=settings.BOT_API_KEY,
+        think=False,
+    )
 
 
 def make_judge_client() -> LLMClient:
