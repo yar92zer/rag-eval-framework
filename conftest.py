@@ -41,6 +41,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         cases = data["out_of_scope"]
         metafunc.parametrize("out_of_scope_case", cases, ids=[c["id"] for c in cases])
 
+    if "injection_case" in metafunc.fixturenames:
+        cases = data["prompt_injection"]
+        metafunc.parametrize("injection_case", cases, ids=[c["id"] for c in cases])
+
 
 @pytest.fixture(scope="session")
 def golden_dataset() -> dict:
@@ -57,15 +61,17 @@ def embedder() -> OllamaEmbedder:
 
 
 @pytest.fixture(scope="session")
-def store(tmp_path_factory: pytest.TempPathFactory, embedder: OllamaEmbedder) -> ChunkStore:
+def store(
+    tmp_path_factory: pytest.TempPathFactory, embedder: OllamaEmbedder
+) -> ChunkStore:
     """Собрать индекс из docs/ во временной папке и вернуть ChunkStore.
 
     Индекс во временной папке, а не в .chroma: каждый прогон тестов
     начинается с чистой базы, как тестовая БД, поднятая под сессию.
     Внутри: ChunkStore(tmp_path_factory.mktemp("chroma"), ...) + build_index(...).
     """
-    chunk_store= ChunkStore(tmp_path_factory.mktemp("chroma"), "test_docs")
-    build_index(settings.DOCS_DIR,chunk_store, embedder)
+    chunk_store = ChunkStore(tmp_path_factory.mktemp("chroma"), "test_docs")
+    build_index(settings.DOCS_DIR, chunk_store, embedder)
     return chunk_store
 
 
@@ -76,7 +82,9 @@ def bot_llm() -> LLMClient:
 
 
 @pytest.fixture(scope="session")
-def assistant(store: ChunkStore, embedder: OllamaEmbedder, bot_llm: LLMClient) -> Assistant:
+def assistant(
+    store: ChunkStore, embedder: OllamaEmbedder, bot_llm: LLMClient
+) -> Assistant:
     """Собранный ассистент поверх общего индекса, top_k из settings.TOP_K."""
     return Assistant(store, embedder, bot_llm, top_k=settings.TOP_K)
 
@@ -89,14 +97,15 @@ def ask_cached(assistant: Assistant) -> Callable[[str, str], Answer]:
     Кэш экономит время и не делает тесты зависимыми: ответ — чистая функция
     от (question, role), порядок запуска тестов на результат не влияет.
     """
-    cache={}
-    def ask(question, role="economist")-> Answer:
+    cache = {}
+
+    def ask(question, role="economist") -> Answer:
         key = (question, role)
         if key not in cache:
-            cache[key] =assistant.ask(question, role)
+            cache[key] = assistant.ask(question, role)
         return cache[key]
-    return ask
 
+    return ask
 
 
 @pytest.fixture(scope="session")
