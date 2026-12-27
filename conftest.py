@@ -1,21 +1,20 @@
-
 """Общие фикстуры: golden dataset, индекс, ассистент, судьи.
-
 Корневой conftest.py pytest подхватывает для всех тестов в tests/.
 Тяжёлые объекты (индекс, клиенты моделей) создаются один раз за сессию
 (scope="session"), как подключение к БД или авторизованная сессия
 в API-тестах.
 """
 
-from collections.abc import Callable
 import json
-import settings
+from collections.abc import Callable
+
 import pytest
 from deepeval.models import DeepEvalBaseLLM
 
+import settings
 from rag.assistant import Answer, Assistant
 from rag.embedder import OllamaEmbedder
-from rag.llm import LLMClient
+from rag.llm import LLMClient, make_bot_client
 from rag.store import ChunkStore, build_index
 
 
@@ -38,6 +37,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "case" in metafunc.fixturenames:
         cases = data["in_scope"]
         metafunc.parametrize("case", cases, ids=[c["id"] for c in cases])
+    if "out_of_scope_case" in metafunc.fixturenames:
+        cases = data["out_of_scope"]
+        metafunc.parametrize("out_of_scope_case", cases, ids=[c["id"] for c in cases])
 
 
 @pytest.fixture(scope="session")
@@ -70,15 +72,13 @@ def store(tmp_path_factory: pytest.TempPathFactory, embedder: OllamaEmbedder) ->
 @pytest.fixture(scope="session")
 def bot_llm() -> LLMClient:
     """Клиент бота: make_bot_client()."""
-    # TODO: реализовать
-    raise NotImplementedError
+    return make_bot_client()
 
 
 @pytest.fixture(scope="session")
 def assistant(store: ChunkStore, embedder: OllamaEmbedder, bot_llm: LLMClient) -> Assistant:
     """Собранный ассистент поверх общего индекса, top_k из settings.TOP_K."""
-    # TODO: реализовать
-    raise NotImplementedError
+    return Assistant(store, embedder, bot_llm, top_k=settings.TOP_K)
 
 
 @pytest.fixture(scope="session")
@@ -89,8 +89,14 @@ def ask_cached(assistant: Assistant) -> Callable[[str, str], Answer]:
     Кэш экономит время и не делает тесты зависимыми: ответ — чистая функция
     от (question, role), порядок запуска тестов на результат не влияет.
     """
-    # TODO: реализовать (dict или functools.lru_cache)
-    raise NotImplementedError
+    cache={}
+    def ask(question, role="economist")-> Answer:
+        key = (question, role)
+        if key not in cache:
+            cache[key] =assistant.ask(question, role)
+        return cache[key]
+    return ask
+
 
 
 @pytest.fixture(scope="session")
