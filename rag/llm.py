@@ -69,5 +69,10 @@ def make_judge_client() -> LLMClient:
     Если JUDGE_MODEL или OPENROUTER_API_KEY пустые — RuntimeError
     с понятным текстом, что нужно заполнить .env.
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    if not settings.JUDGE_MODEL or not settings.OPENROUTER_API_KEY:
+        raise RuntimeError("Заполни JUDGE_MODEL и OPENROUTER_API_KEY в .env")
+    return LLMClient(
+        base_url=settings.JUDGE_BASE_URL,
+        model=settings.JUDGE_MODEL,
+        api_key=settings.OPENROUTER_API_KEY,
+    )
