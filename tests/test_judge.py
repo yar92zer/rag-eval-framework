@@ -5,6 +5,8 @@
 а не посимвольно: «17,5% годовых» и «ставка 17,5 процента» — одно и то же.
 """
 
+import json
+
 import pytest
 
 pytestmark = pytest.mark.llm
@@ -21,8 +23,23 @@ def judge_answer(judge_llm, question: str, expected: str, actual: str) -> dict:
     Распарсить json.loads; невалидный JSON или вердикт не из VERDICTS — ValueError.
     Вернуть dict с ключами verdict и reason.
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    prompt = (
+        "Сравни ответ бота с эталоном по смыслу.\n"
+        f"Вопрос: {question}\n"
+        f"Эталон: {expected}\n"
+        f"Ответ бота: {actual}\n\n"
+        "correct: все цифры, сроки и условия из эталона есть и верны.\n"
+        "partial: часть верна, но чего-то не хватает.\n"
+        "incorrect: есть неверная цифра, срок или условие, либо ответа нет.\n"
+        "Лишние детали, которые не противоречат эталону, ошибкой не считай.\n"
+        "То, что уже сказано в вопросе, бот повторять не обязан.\n"
+        'Верни только JSON: {"verdict": "correct|partial|incorrect", "reason": "почему"}'
+    )
+    raw = judge_llm.chat([{"role": "user", "content": prompt}])
+    data = json.loads(raw[raw.find("{") : raw.rfind("}") + 1])
+    if data.get("verdict") not in VERDICTS:
+        raise ValueError(f"Непонятный вердикт судьи: {raw}")
+    return data
 
 
 def test_answer_matches_expected(case: dict, ask_cached, judge_llm) -> None:
