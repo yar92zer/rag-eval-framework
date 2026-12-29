@@ -14,7 +14,7 @@ from deepeval.models import DeepEvalBaseLLM
 import settings
 from rag.assistant import Answer, Assistant
 from rag.embedder import OllamaEmbedder
-from rag.llm import LLMClient, make_bot_client
+from rag.llm import LLMClient, make_bot_client, make_judge_client
 from rag.store import ChunkStore, build_index
 
 
@@ -49,8 +49,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 @pytest.fixture(scope="session")
 def golden_dataset() -> dict:
     """Загрузить data/golden_dataset.json (utf-8) и вернуть его целиком как dict."""
-    # TODO: реализовать
-    raise NotImplementedError
+    return json.loads(settings.GOLDEN_DATASET_PATH.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="session")
@@ -115,8 +114,10 @@ def judge_llm() -> LLMClient:
     Если судья не настроен в .env — pytest.skip с понятной причиной,
     а не падение всех llm-тестов.
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    try:
+        return make_judge_client()
+    except RuntimeError as error:
+        pytest.skip(str(error))
 
 
 class OpenRouterJudge(DeepEvalBaseLLM):

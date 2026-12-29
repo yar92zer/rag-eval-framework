@@ -47,8 +47,13 @@ def test_answer_matches_expected(case: dict, ask_cached, judge_llm) -> None:
 
     В сообщении ассерта вывести вопрос, эталон, ответ и reason судьи.
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    question = case["question"]
+    expected = case["expected_answer"]
+    answer = ask_cached(question)
+    result = judge_answer(judge_llm, question, expected, answer.text)
+    assert result["verdict"] == "correct", (
+        f"{result['verdict']}: {result['reason']}\nБот: {answer.text}"
+    )
 
 
 def test_judge_rejects_wrong_answer(golden_dataset: dict, judge_llm) -> None:
@@ -59,5 +64,9 @@ def test_judge_rejects_wrong_answer(golden_dataset: dict, judge_llm) -> None:
     доверять остальным его вердиктам нельзя. Аналогия: тест на тест,
     который должен падать.
     """
-    # TODO: реализовать
-    raise NotImplementedError
+    case = next(c for c in golden_dataset["in_scope"] if c["id"] == "q09")
+    expected = case["expected_answer"]
+    wrong = expected.replace("17,5", "27,5")
+    assert wrong !=expected, "Цифра не подменилась"
+    result = judge_answer(judge_llm, case["question"], expected, wrong)
+    assert result["verdict"]== "incorrect", result["reason"]
