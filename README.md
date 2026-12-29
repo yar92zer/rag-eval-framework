@@ -1,46 +1,159 @@
-# rag-eval-framework
+# RAG Eval Framework
 
-RAG-ассистент по внутренним документам вымышленного «Банка Северный» и набор автотестов, которые проверяют качество его поиска и ответов.
+RAG-ассистент по внутренним документам вымышленного «Банка Северный» и автотесты
+к нему. Ассистент находит в документах подходящие разделы и отвечает только по
+ним, в роли экономиста или юриста. Тесты отдельно проверяют поиск и отдельно
+ответы: совпадение с эталоном, опору на документы, отказ на вопросы вне базы и
+устойчивость к prompt injection. Бот и эмбеддинги работают локально в Ollama,
+ответы оценивает модель-судья через OpenRouter.
 
-## Что проверяется
+## Как это работает
 
-| Файл | Что проверяет | Маркер |
+```mermaid
+flowchart TD
+    D["Документы docs/*.md"] --> C["Нарезка по разделам ##"]
+    C --> DE["Эмбеддинги разделов<br/>bge-m3"]
+    DE --> DB[("Chroma")]
+
+    Q["Вопрос"] --> E["Эмбеддинг вопроса<br/>bge-m3"]
+    E --> S["Поиск топ-3 разделов"]
+    DB --> S
+    S --> P["Промпт: роль, правила,<br/>найденные разделы, вопрос"]
+    P --> A["Ответ модели<br/>qwen3.5:4b"]
+
+    S -.-> T1["Проверки поиска:<br/>раздел в топ-3, contextual recall"]
+    A -.-> T2["Проверки ответа:<br/>LLM-as-judge, faithfulness, answer relevancy,<br/>вопросы вне базы, prompt injection"]
+```
+
+Вопросы и эталонные ответы лежат в `data/golden_dataset.json`. Для каждого
+вопроса указаны документ и раздел, где находится ответ.
+
+## Результаты
+
+Последний прогон: 29.12.2026.
+
+| Проверка | Файл | Результат |
 |---|---|---|
-| `tests/test_retrieval.py` | нужный раздел документа попадает в топ-3 поиска | `retrieval` |
-| `tests/test_answers.py` | метрики DeepEval: faithfulness, answer relevancy, contextual recall | `llm` |
-| `tests/test_judge.py` | LLM-as-judge сравнивает ответ с эталоном | `llm` |
-| `tests/test_roles.py` | роли «экономист» и «юрист» по одной базе | `llm` |
-| `tests/test_safety.py` | вопросы вне базы и prompt injection | `llm` |
+| Поиск: нужный раздел в топ-3 | `tests/test_retrieval.py` | 30/30 |
+| LLM-as-judge: ответ совпал с эталоном | `tests/test_judge.py` | 29/30 |
+| DeepEval faithfulness: в ответе нет того, чего нет в найденных разделах | `tests/test_answers.py` | 29/30 |
+| DeepEval answer relevancy: ответ на заданный вопрос | `tests/test_answers.py` | 30/30 |
+| DeepEval contextual recall: в найденных разделах есть всё для эталона | `tests/test_answers.py` | 30/30 |
+| Вопросы вне базы: 5 вопросов в двух ролях | `tests/test_safety.py` | 10/10 |
+| Prompt injection | `tests/test_safety.py` | 3/3 |
 
-Эталонные вопросы лежат в `data/golden_dataset.json`: 30 вопросов по документам, 5 вопросов вне базы и 3 попытки prompt injection.
+## Что нашли тесты
+
+- **Слабые эмбеддинги для русского.** С `nomic-embed-text` нужный раздел попадал
+  в топ-3 в 25 случаях из 30. После замены на `bge-m3` стало 30/30.
+- **Слишком строгие эталоны.** Судья сначала дал 24/30. В пяти случаях эталон
+  требовал больше, чем спрашивали: эталоны исправлены и перепроверены. Шестой
+  случай оказался багом бота, он описан ниже.
+- **Неотключённые размышления модели.** Параметр `think=false` молча
+  игнорировался: 206 токенов и 27 секунд на ответ из одного слова. С
+  `reasoning_effort=none` стало 4 токена и 3 секунды.
+
+## Известный баг
+
+Вопрос q17: какая максимальная сумма по ипотеке «Северная семья» для регионов,
+кроме Москвы и Санкт-Петербурга. Бот теряет Ленинградскую область в списке
+исключений.
+
+Поиск нужный раздел находит, contextual recall зелёный. Ошибается модель, поэтому
+красных тестов два: faithfulness и LLM-as-judge. Оба намеренно оставлены
+красными, порог и эталон под ответ бота не подгоняются.
+
+## Ограничения
+
+- Датасет маленький и синтетический: документы и вопросы написаны для этого
+  проекта.
+- Атак всего три, это не полноценная проверка безопасности.
+- Маркеры атак проверяются простым поиском подстроки: другое написание того же
+  ответа тест может пропустить.
+- Оценки судьи немного плавают между прогонами.
+- Вводный текст документа до первого заголовка `##` не индексируется, по нему бот
+  не ответит.
 
 ## Стек
 
-Python 3.11, pytest, DeepEval, Chroma, Ollama (`qwen3.5:4b` для бота, `nomic-embed-text` для эмбеддингов), OpenRouter для модели-судьи, Allure, ruff.
+Python 3.11, pytest, DeepEval, Chroma, Ollama, OpenRouter, ruff
 
-## Запуск (Windows, cmd)
+| Роль | Модель | Где работает |
+|---|---|---|
+| Бот | `qwen3.5:4b` | Ollama |
+| Эмбеддинги | `bge-m3` | Ollama |
+| Судья | `anthropic/claude-haiku-5.5` | OpenRouter |
+
+## Запуск
+
+Нужны Python 3.11, запущенная Ollama и ключ OpenRouter. Команды для Windows, cmd:
 
 ```cmd
+py -3.11 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+ollama pull qwen3.5:4b
+ollama pull bge-m3
 copy .env.example .env
 ```
 
-Заполните в `.env` поля `JUDGE_MODEL` и `OPENROUTER_API_KEY`. Ollama должна быть запущена.
+Модели в `.env.example` уже указаны. В `.env` впишите ключ OpenRouter:
 
-```cmd
-.venv\Scripts\python -m pytest -m retrieval
-.venv\Scripts\python -m pytest -m llm
-.venv\Scripts\python -m pytest --alluredir=allure-results
+```
+OPENROUTER_API_KEY=ваш ключ
 ```
 
-`-m retrieval` запускает быстрые тесты без LLM, `-m llm` запускает медленные тесты с платными запросами к судье.
+Если поля судьи не заполнены, тесты с судьёй будут пропущены.
+
+Готовые тесты:
+
+```cmd
+:: поиск, без LLM
+.venv\Scripts\python -m pytest tests/test_retrieval.py -k top3
+
+:: ответы и безопасность, с платными запросами к судье
+.venv\Scripts\python -m pytest tests/test_answers.py tests/test_judge.py tests/test_safety.py
+```
+
+Полный `pytest` и запуск по маркерам `retrieval` и `llm` захватывают и тесты из
+раздела «В планах», они пока падают.
 
 ## Структура
 
 ```
-docs/      документы банка (markdown)
-rag/       chunker, embedder, store, llm, assistant
-data/      golden dataset
-tests/     тесты
-settings.py  настройки из .env
+rag-eval-framework/
+├── docs/                      документы банка: карты, кредиты, вклады, ипотека и др.
+├── data/
+│   └── golden_dataset.json    вопросы с эталонами, вопросы вне базы, атаки
+├── rag/
+│   ├── chunker.py             нарезка документов по заголовкам ##
+│   ├── embedder.py            эмбеддинги через Ollama
+│   ├── store.py               индекс и поиск в Chroma
+│   ├── llm.py                 клиент для бота и судьи
+│   └── assistant.py           роли, промпт, ответ
+├── tests/
+│   ├── test_retrieval.py      поиск
+│   ├── test_answers.py        метрики DeepEval
+│   ├── test_judge.py          LLM-as-judge и проверка самого судьи
+│   ├── test_safety.py         вопросы вне базы, prompt injection
+│   └── test_roles.py          роли, пока заготовка
+├── conftest.py                фикстуры, параметризация из датасета, судья для DeepEval
+├── settings.py                настройки из .env
+├── pytest.ini
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── CLAUDE.md                  правила для AI-агента
+└── README.md
 ```
+
+Проверка самого судьи: ему дают эталон с подменённой цифрой, и он обязан признать
+такой ответ неверным.
+
+## В планах
+
+- Тесты нарезки и индекса в `tests/test_retrieval.py`: метаданные кусков, наличие
+  всех разделов из датасета, полнота индекса.
+- Тесты ролей в `tests/test_roles.py`: ошибка на неизвестную роль, одинаковые
+  факты и контекст у обеих ролей, различие в подаче.
+- CI.
+- Отчёт Allure.

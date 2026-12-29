@@ -9,6 +9,10 @@
 __pycache__/
 *.pyc
 
+# IDE
+.idea/
+.vscode/
+
 # Отчёты и кэши инструментов
 allure-results/
 allure-report/
