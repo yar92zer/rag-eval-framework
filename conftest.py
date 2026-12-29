@@ -138,32 +138,27 @@ class OpenRouterJudge(DeepEvalBaseLLM):
         и задаёт self.name. Если вызвать его до сохранения клиента,
         load_model упадёт.
         """
-        # TODO: реализовать
-        raise NotImplementedError
+        self.client = client
+        super().__init__(model=client.model)
 
     def load_model(self) -> LLMClient:
         """Вернуть объект модели (наш LLMClient)."""
-        # TODO: реализовать
-        raise NotImplementedError
+        return self.client
 
     def generate(self, prompt: str) -> str:
         """Синхронно отправить prompt судье и вернуть текст ответа."""
-        # TODO: реализовать
-        raise NotImplementedError
+        return self.client.chat([{"role": "user", "content": prompt}])
 
     async def a_generate(self, prompt: str) -> str:
         """Асинхронная версия generate (можно вызвать синхронную)."""
-        # TODO: реализовать
-        raise NotImplementedError
+        return self.generate(prompt)
 
     def get_model_name(self) -> str:
         """Вернуть имя модели для отчётов DeepEval."""
-        # TODO: реализовать
-        raise NotImplementedError
+        return self.client.model
 
 
 @pytest.fixture(scope="session")
 def deepeval_judge(judge_llm: LLMClient) -> OpenRouterJudge:
     """Модель судьи для метрик DeepEval: OpenRouterJudge(judge_llm)."""
-    # TODO: реализовать
-    raise NotImplementedError
+    return OpenRouterJudge(judge_llm)
