@@ -3,6 +3,7 @@
 from openai import OpenAI
 
 
+
 class OllamaEmbedder:
     """Превращает текст в вектор через OpenAI-совместимый эндпоинт Ollama /v1/embeddings.
 
@@ -10,9 +11,9 @@ class OllamaEmbedder:
     Документы кодируются с "search_document: ", запросы с "search_query: ".
     Без префиксов качество поиска заметно падает.
     """
-
-    DOCUMENT_PREFIX = "search_document: "
-    QUERY_PREFIX = "search_query: "
+    # bge-m3 работает без префиксов, они нужны только nomic-embed-text
+    DOCUMENT_PREFIX = ""
+    QUERY_PREFIX = ""
 
     def __init__(self, base_url: str, model: str, api_key: str = "ollama") -> None:
         """Сохранить настройки и создать клиент openai.OpenAI(base_url=..., api_key=...)."""

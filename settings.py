@@ -22,7 +22,7 @@ BOT_API_KEY = os.getenv("BOT_API_KEY", "ollama")
 
 # --- Эмбеддинги (та же Ollama) ---
 EMBED_BASE_URL = os.getenv("EMBED_BASE_URL", BOT_BASE_URL)
-EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
 
 # --- Судья (OpenRouter) ---
 JUDGE_BASE_URL = os.getenv("JUDGE_BASE_URL", "https://openrouter.ai/api/v1")
