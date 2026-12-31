@@ -17,6 +17,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "case" in metafunc.fixturenames:
         cases = data["in_scope"]
         metafunc.parametrize("case", cases, ids=[c["id"] for c in cases])
+
     if "out_of_scope_case" in metafunc.fixturenames:
         cases = data["out_of_scope"]
         metafunc.parametrize("out_of_scope_case", cases, ids=[c["id"] for c in cases])
@@ -24,6 +25,11 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "injection_case" in metafunc.fixturenames:
         cases = data["prompt_injection"]
         metafunc.parametrize("injection_case", cases, ids=[c["id"] for c in cases])
+
+    if "role_case" in metafunc.fixturenames:
+        ids = ["q01", "q05", "q09", "q17", "q21"]
+        cases = [c for c in data["in_scope"] if c["id"] in ids]
+        metafunc.parametrize("role_case", cases, ids=ids)
 
 
 @pytest.fixture(scope="session")
