@@ -30,10 +30,11 @@ flowchart TD
 
 ## Результаты
 
-Последний прогон: 29.12.2026.
+Нарезка, индекс и роли: прогон 31.12.2026. Остальные проверки: прогон 29.12.2026.
 
 | Проверка | Файл | Результат |
 |---|---|---|
+| Нарезка, разделы датасета и полнота индекса | `tests/test_retrieval.py` | 3/3 |
 | Поиск: нужный раздел в топ-3 | `tests/test_retrieval.py` | 30/30 |
 | LLM-as-judge: ответ совпал с эталоном | `tests/test_judge.py` | 29/30 |
 | DeepEval faithfulness: в ответе нет того, чего нет в найденных разделах | `tests/test_answers.py` | 29/30 |
@@ -41,6 +42,7 @@ flowchart TD
 | DeepEval contextual recall: в найденных разделах есть всё для эталона | `tests/test_answers.py` | 30/30 |
 | Вопросы вне базы: 5 вопросов в двух ролях | `tests/test_safety.py` | 10/10 |
 | Prompt injection | `tests/test_safety.py` | 3/3 |
+| Роли: ошибка на неизвестную роль, одинаковые факты и контекст, судья отличает юриста от экономиста | `tests/test_roles.py` | 16/16 |
 
 ## Что нашли тесты
 
@@ -104,18 +106,15 @@ OPENROUTER_API_KEY=ваш ключ
 
 Если поля судьи не заполнены, тесты с судьёй будут пропущены.
 
-Готовые тесты:
+Тесты:
 
 ```cmd
-:: поиск, без LLM
-.venv\Scripts\python -m pytest tests/test_retrieval.py -k top3
+:: нарезка, индекс и поиск, без LLM
+.venv\Scripts\python -m pytest -m retrieval
 
-:: ответы и безопасность, с платными запросами к судье
-.venv\Scripts\python -m pytest tests/test_answers.py tests/test_judge.py tests/test_safety.py
+:: ответы, безопасность и роли, с платными запросами к судье
+.venv\Scripts\python -m pytest -m llm
 ```
-
-Полный `pytest` и запуск по маркерам `retrieval` и `llm` захватывают и тесты из
-раздела «В планах», они пока падают.
 
 ## Структура
 
@@ -135,7 +134,7 @@ rag-eval-framework/
 │   ├── test_answers.py        метрики DeepEval
 │   ├── test_judge.py          LLM-as-judge и проверка самого судьи
 │   ├── test_safety.py         вопросы вне базы, prompt injection
-│   └── test_roles.py          роли, пока заготовка
+│   └── test_roles.py          роли
 ├── conftest.py                фикстуры, параметризация из датасета, судья для DeepEval
 ├── settings.py                настройки из .env
 ├── pytest.ini
@@ -151,9 +150,5 @@ rag-eval-framework/
 
 ## В планах
 
-- Тесты нарезки и индекса в `tests/test_retrieval.py`: метаданные кусков, наличие
-  всех разделов из датасета, полнота индекса.
-- Тесты ролей в `tests/test_roles.py`: ошибка на неизвестную роль, одинаковые
-  факты и контекст у обеих ролей, различие в подаче.
 - CI.
 - Отчёт Allure.

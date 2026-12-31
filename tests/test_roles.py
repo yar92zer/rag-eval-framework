@@ -5,7 +5,7 @@ import pytest
 
 def numbers(text: str) -> set[str]:
     joined = re.sub(r"(?<=\d)\s(?=\d{3})", "", text)
-    return set(re.findall(r"\d+(?:, \d+)?", joined))
+    return set(re.findall(r"\d+(?:,\d+)?", joined))
 
 
 def guess_lawyer(judge_llm, first: str, second: str) -> str:
@@ -18,6 +18,7 @@ def guess_lawyer(judge_llm, first: str, second: str) -> str:
     return judge_llm.chat([{"role": "user", "content": prompt}])[:1]
 
 
+@pytest.mark.retrieval
 def test_unknown_role_raises(assistant) -> None:
     with pytest.raises(ValueError):
         assistant.ask("Какая ставка по вкладу?", "pirate")
