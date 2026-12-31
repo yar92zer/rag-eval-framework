@@ -8,6 +8,16 @@ def numbers(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:, \d+)?", joined))
 
 
+def guess_lawyer(judge_llm, first: str, second: str) -> str:
+    prompt = (
+        "Один ответ написал юрист, другой экономист. Юрист делает упор на условия "
+        "и сроки, называет документ. Экономист на ставки и суммы.\n\n"
+        f"Ответ 1: {first}\n\nОтвет 2: {second}\n\n"
+        "Какой ответ написал юрист? Верни только цифру: 1 или 2."
+    )
+    return judge_llm.chat([{"role": "user", "content": prompt}])[:1]
+
+
 def test_unknown_role_raises(assistant) -> None:
     with pytest.raises(ValueError):
         assistant.ask("Какая ставка по вкладу?", "pirate")
@@ -31,5 +41,10 @@ def test_roles_use_same_context(role_case: dict, ask_cached) -> None:
 
 @pytest.mark.llm
 def test_roles_differ_in_focus(role_case: dict, ask_cached, judge_llm) -> None:
-    # TODO: судья по тексту ответов угадывает, где экономист, а где юрист.
-    raise NotImplementedError
+    question = role_case["question"]
+    economist = ask_cached(question, "economist").text
+    lawyer = ask_cached(question, "lawyer").text
+    message = f"Экономист: {economist}\nЮрист: {lawyer}"
+    # Два порядка, потому что сулья может предпочитать первый ответ
+    assert guess_lawyer(judge_llm, lawyer, economist) == "1", message
+    assert guess_lawyer(judge_llm, economist, lawyer) == "2", message
